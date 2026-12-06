@@ -33,8 +33,6 @@ class NavigatorFlowTest {
     val rule = createAndroidComposeRule<TestMainActivity>()
 
     private fun goToMap() {
-        rule.onNodeWithTag(NvTestTags.WelcomeSkip).performClick()
-        rule.waitForIdle()
         rule.onNodeWithTag(NvTestTags.MapSearch).assertIsDisplayed()
     }
 
@@ -92,15 +90,11 @@ class NavigatorFlowTest {
     }
 
     @Test
-    fun welcomeOptionsLeadToMap() {
-        rule.onNodeWithTag(NvTestTags.LocationExact).assertExists()
-        rule.onNodeWithTag(NvTestTags.LocationApproximate).assertExists()
-        rule.onNodeWithTag(NvTestTags.LocationNone).assertExists()
-
-        rule.onNodeWithTag(NvTestTags.WelcomeSkip).performClick()
-        rule.waitForIdle()
-
+    fun appStartsOnMapWithoutWelcome() {
         rule.onNodeWithTag(NvTestTags.MapSearch).assertIsDisplayed()
+        rule.onNodeWithTag(NvTestTags.LocationExact).assertDoesNotExist()
+        rule.onNodeWithTag(NvTestTags.LocationApproximate).assertDoesNotExist()
+        rule.onNodeWithTag(NvTestTags.LocationNone).assertDoesNotExist()
     }
 
     @Test
@@ -128,7 +122,9 @@ class NavigatorFlowTest {
     fun mapServiceButtonsOpenTheirScreens() {
         goToMap()
 
-        rule.onNodeWithTag(NvTestTags.MapAboutButton).performClick()
+        openSettings()
+        revealRow(NvTestTags.SettingsScroll, NvTestTags.SettingsReset)
+        rule.onNodeWithText("О программе").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("О программе").assertIsDisplayed()
 
@@ -270,8 +266,6 @@ class NavigatorFlowTest {
 
     @Test
     fun arrivalToMapClearsArrivalStackAndBackStaysOnMap() {
-        rule.onNodeWithTag(NvTestTags.WelcomeSkip).performClick()
-        rule.waitForIdle()
         rule.onNodeWithTag(NvTestTags.MapStatusButton).performClick()
         rule.waitForIdle()
         revealRow(NvTestTags.StatusScroll, NvTestTags.StatusScenarioArrival)
@@ -380,7 +374,7 @@ class NavigatorFlowTest {
 
         rule.onNodeWithTag(NvTestTags.SettingsLanguage).performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag(NvTestTags.DialogOption1).performClick()
+        rule.onNodeWithTag(NvTestTags.dialogOption(2)).performClick()
         rule.waitForIdle()
         rule.onNodeWithText("English").assertIsDisplayed()
 
@@ -442,8 +436,9 @@ class NavigatorFlowTest {
 
     @Test
     fun aboutLicenseDialogAndEventOnMapWork() {
-        goToMap()
-        rule.onNodeWithTag(NvTestTags.MapAboutButton).performClick()
+        openSettings()
+        revealRow(NvTestTags.SettingsScroll, NvTestTags.SettingsReset)
+        rule.onNodeWithText("О программе").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(NvTestTags.AboutMapData).performClick()
         rule.waitForIdle()

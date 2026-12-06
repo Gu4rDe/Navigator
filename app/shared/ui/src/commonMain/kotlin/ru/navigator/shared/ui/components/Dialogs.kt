@@ -89,6 +89,7 @@ fun NvChoiceDialog(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
+    onConfirm: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     NvDialog(onDismiss, modifier) {
@@ -121,12 +122,32 @@ fun NvChoiceDialog(
                 }
             }
         }
-        NvButton(
-            label = "Отмена",
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth(),
-            kind = NvButtonKind.Ghost,
-        )
+        if (onConfirm != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                NvButton(
+                    label = "Отмена",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    kind = NvButtonKind.Ghost,
+                )
+                NvButton(
+                    label = "Применить",
+                    onClick = { onConfirm(selectedIndex) },
+                    modifier = Modifier.weight(1f).testTag(NvTestTags.DialogConfirm),
+                    kind = NvButtonKind.Primary,
+                )
+            }
+        } else {
+            NvButton(
+                label = "Отмена",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                kind = NvButtonKind.Ghost,
+            )
+        }
     }
 }
 

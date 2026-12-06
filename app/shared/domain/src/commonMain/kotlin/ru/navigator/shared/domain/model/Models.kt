@@ -34,6 +34,7 @@ enum class VoiceOption(val label: String) {
 }
 
 enum class Language(val label: String) {
+    System("Системный"),
     Russian("Русский"),
     English("English"),
 }
@@ -94,7 +95,7 @@ data class Place(
 
 @Serializable
 data class Settings(
-    val language: Language = Language.Russian,
+    val language: Language = Language.System,
     val voice: VoiceOption = VoiceOption.Alena,
     val units: Units = Units.Kilometers,
     val autoRecalculate: Boolean = true,

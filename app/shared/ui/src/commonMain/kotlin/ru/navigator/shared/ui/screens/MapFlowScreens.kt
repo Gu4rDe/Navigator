@@ -174,12 +174,12 @@ private fun LocationOption(mode: LocationMode, selected: Boolean, onClick: () ->
 fun MapScreen(
     state: NavigatorState,
     onSearch: () -> Unit,
-    onBuildRoute: () -> Unit,
     onEvent: () -> Unit,
-    onStatus: () -> Unit,
     onSettings: () -> Unit,
-    onAbout: () -> Unit,
     onRecenter: () -> Unit,
+    onZoomIn: () -> Unit = {},
+    onZoomOut: () -> Unit = {},
+    onNorthUp: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     ScreenFrame(null, modifier) {
@@ -188,11 +188,12 @@ fun MapScreen(
         Row(
             modifier = Modifier
                 .offset(16.dp, topChrome)
-                .width(358.dp)
+                .fillMaxWidth()
+                .padding(end = 32.dp)
                 .height(44.dp)
-                .cardShadow(RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
                 .background(NavigatorColors.SurfaceCard)
+                .border(HairlineBorder, RoundedCornerShape(12.dp))
                 .clickable(onClick = onSearch)
                 .testTag(NvTestTags.MapSearch)
                 .padding(horizontal = 14.dp),
@@ -206,69 +207,117 @@ fun MapScreen(
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
             )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSettings)
+                    .testTag(NvTestTags.MapSettingsButton),
+                contentAlignment = Alignment.Center,
+            ) {
+                NvGlyph(NvIcon.Bars, NavigatorColors.TextPrimary, Modifier.size(18.dp))
+            }
         }
-        NvTag("LIVE", tone = NvTagTone.Live, modifier = Modifier.offset(16.dp, topChrome + 68.dp))
-        BasicText(
-            "данные на 14:32",
-            style = NavigatorType.Caption.copy(fontWeight = FontWeight.SemiBold, color = Color(0xCCFFFFFF)),
-            modifier = Modifier.offset(88.dp, topChrome + 72.dp),
-        )
+        Row(
+            modifier = Modifier
+                .offset(16.dp, topChrome + 52.dp)
+                .fillMaxWidth()
+                .padding(end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                NvIcon.House to "Дом",
+                NvIcon.Briefcase to "Работа",
+                NvIcon.CarBurst to "Заправки",
+            ).forEach { (icon, label) ->
+                Row(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(NavigatorColors.SurfaceCard)
+                        .border(HairlineBorder, PillShape)
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NvGlyph(icon, NavigatorColors.TextSecondary, Modifier.size(14.dp))
+                    BasicText(label, style = NavigatorType.Caption.copy(fontWeight = FontWeight.SemiBold))
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(y = 200.dp)
-                .padding(end = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(end = 16.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            NvIconButton(
-                NvIcon.LocationArrow,
-                NavigatorColors.TextPrimary,
-                onRecenter,
-                modifier = Modifier.testTag(NvTestTags.MapRecenter),
-                a11yLabel = "Моя позиция",
-            )
-            NvIconButton(
-                NvIcon.TriangleExclamation,
-                NavigatorColors.TextPrimary,
-                onEvent,
-                modifier = Modifier.testTag(NvTestTags.MapEventButton),
-                badge = state.event.active,
-                a11yLabel = "Событие ИТС",
-            )
-            NvIconButton(
-                NvIcon.Signal,
-                NavigatorColors.TextPrimary,
-                onStatus,
-                modifier = Modifier.testTag(NvTestTags.MapStatusButton),
-                a11yLabel = "Статус и симуляция",
-            )
-            NvIconButton(
-                NvIcon.Gear,
-                NavigatorColors.TextPrimary,
-                onSettings,
-                modifier = Modifier.testTag(NvTestTags.MapSettingsButton),
-                a11yLabel = "Настройки",
-            )
-            NvIconButton(
-                NvIcon.CircleInfo,
-                NavigatorColors.TextPrimary,
-                onAbout,
-                modifier = Modifier.testTag(NvTestTags.MapAboutButton),
-                a11yLabel = "О программе",
-            )
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(PillShape)
+                    .background(NavigatorColors.SurfaceCard)
+                    .border(HairlineBorder, PillShape)
+                    .cardShadow(PillShape)
+                    .clickable(onClick = onNorthUp)
+                    .testTag(NvTestTags.MapNorthUp),
+                contentAlignment = Alignment.Center,
+            ) {
+                NvGlyph(NvIcon.Compass, NavigatorColors.BrandPrimary, Modifier.size(29.dp))
+            }
+            Column(
+                modifier = Modifier
+                    .width(58.dp)
+                    .height(116.dp)
+                    .clip(RoundedCornerShape(29.dp))
+                    .background(NavigatorColors.SurfaceCard)
+                    .border(HairlineBorder, RoundedCornerShape(29.dp))
+                    .cardShadow(RoundedCornerShape(29.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().weight(1f)
+                        .clickable(onClick = onZoomIn)
+                        .testTag(NvTestTags.MapZoomIn),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText("+", style = NavigatorType.Subtitle.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold))
+                }
+                NvDivider()
+                Box(
+                    Modifier.fillMaxWidth().weight(1f)
+                        .clickable(onClick = onZoomOut)
+                        .testTag(NvTestTags.MapZoomOut),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText("−", style = NavigatorType.Subtitle.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold))
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(PillShape)
+                    .background(NavigatorColors.SurfaceCard)
+                    .border(HairlineBorder, PillShape)
+                    .cardShadow(PillShape)
+                    .clickable(onClick = onEvent)
+                    .testTag(NvTestTags.MapEventButton),
+                contentAlignment = Alignment.Center,
+            ) {
+                NvGlyph(NvIcon.TriangleExclamation, NavigatorColors.StatusWarning, Modifier.size(29.dp))
+            }
         }
         NvIconButton(
-            NvIcon.Route,
-            NavigatorColors.TextInverse,
-            onBuildRoute,
+            NvIcon.LocationArrow,
+            NavigatorColors.BrandPrimary,
+            onRecenter,
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(y = 520.dp)
-                .padding(end = 24.dp)
-                .testTag(NvTestTags.MapBuildRoute),
-            kind = NvIconButtonKind.Primary,
-            large = true,
-            a11yLabel = "Построить маршрут",
+                .align(Alignment.BottomEnd)
+                .offset(x = (-16).dp, y = (-24).dp)
+                .size(64.dp)
+                .testTag(NvTestTags.MapRecenter),
+            a11yLabel = "Моё местоположение",
         )
     }
 }

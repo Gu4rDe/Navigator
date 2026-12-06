@@ -30,6 +30,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlinx.coroutines.delay
+import ru.navigator.shared.domain.model.ChoiceKind
 import ru.navigator.shared.domain.model.DemoData
 import ru.navigator.shared.domain.model.DialogState
 import ru.navigator.shared.domain.model.GeoPoint
@@ -80,6 +81,8 @@ import ru.navigator.shared.ui.theme.NavigatorColors
 fun NavigatorApp(
     root: RootComponent,
     modifier: Modifier = Modifier,
+    onSelectDialogOption: ((Int) -> Unit)? = null,
+    onSelectMapTheme: ((Int) -> Unit)? = null,
 ) {
     val state by root.session.state.collectAsState()
 
@@ -112,21 +115,36 @@ fun NavigatorApp(
         onDispose { locationSource?.setTrackingEnabled(false) }
     }
 
+    LaunchedEffect(locationSource, isMapScreen, state.locationMode) {
+        if (isMapScreen && state.locationMode != LocationMode.None) {
+            val permission = locationSource?.permission
+                ?: NvLocationPermission.NotDetermined
+            if (shouldRequestLocationPermission(state.locationMode, permission)) {
+                locationSource?.requestPermission()
+            }
+        }
+    }
+
     // Follow-камера на карте: жест пользователя ставит следование на паузу,
     // кнопка «к центру» возобновляет. При смене экрана следование сбрасывается.
     var followUser by remember { mutableStateOf(true) }
     var recenterTick by remember { mutableIntStateOf(0) }
     var frozenCamera by remember { mutableStateOf<NvMapCamera?>(null) }
+    var mapZoomOverride by remember { mutableStateOf<Double?>(null) }
     LaunchedEffect(screenConfig) {
         followUser = true
         frozenCamera = null
+        mapZoomOverride = null
     }
 
     val computedCamera = mapCameraFor(screenConfig, state, liveLocation, recenterTick)
-    val camera = if (screenConfig == ScreenConfig.Map && !followUser && frozenCamera != null) {
+    var camera = if (screenConfig == ScreenConfig.Map && !followUser && frozenCamera != null) {
         frozenCamera ?: computedCamera
     } else {
         computedCamera
+    }
+    if (screenConfig == ScreenConfig.Map && mapZoomOverride != null) {
+        camera = camera.copy(zoom = mapZoomOverride!!, requestId = camera.requestId + 1)
     }
     val routes = mapRoutesFor(screenConfig, state)
 
@@ -242,15 +260,29 @@ fun NavigatorApp(
                         ScreenConfig.Map -> MapScreen(
                             state = state,
                             onSearch = root::openSearch,
-                            onBuildRoute = root::buildRouteFromMap,
                             onEvent = root::openEvent,
-                            onStatus = root::openStatus,
                             onSettings = root::openSettings,
-                            onAbout = root::openAbout,
                             onRecenter = {
                                 followUser = true
                                 frozenCamera = null
+                                mapZoomOverride = null
                                 recenterTick += 1
+                            },
+                            onZoomIn = {
+                                val current = mapZoomOverride ?: camera.zoom
+                                mapZoomOverride = (current + 1.0).coerceAtMost(18.0)
+                                frozenCamera = camera.copy(zoom = mapZoomOverride!!, requestId = camera.requestId + 1)
+                                followUser = false
+                            },
+                            onZoomOut = {
+                                val current = mapZoomOverride ?: camera.zoom
+                                mapZoomOverride = (current - 1.0).coerceAtLeast(10.0)
+                                frozenCamera = camera.copy(zoom = mapZoomOverride!!, requestId = camera.requestId + 1)
+                                followUser = false
+                            },
+                            onNorthUp = {
+                                frozenCamera = camera.copy(bearing = 0.0, requestId = camera.requestId + 1)
+                                followUser = false
                             },
                         )
 
@@ -331,6 +363,7 @@ fun NavigatorApp(
                             onOpenWarning = root::openWarningDistance,
                             onOpenMapTheme = root::openMapTheme,
                             onOpenOfflineMaps = root::openOfflineMaps,
+                            onOpenAbout = root::openAbout,
                             onAutoRecalculate = root::setAutoRecalculate,
                             onSimulationMode = root::setSimulationMode,
                             onReset = root::requestReset,
@@ -408,13 +441,33 @@ fun NavigatorApp(
             onDismiss = root::dismissDialog,
         )
 
-        is DialogState.Choice -> NvChoiceDialog(
-            title = dialog.title,
-            options = dialog.options,
-            selectedIndex = dialog.selectedIndex,
-            onSelect = root::selectDialogOption,
-            onDismiss = root::dismissDialog,
-        )
+        is DialogState.Choice -> {
+            var draftIndex by remember(dialog.kind, dialog.selectedIndex) {
+                mutableIntStateOf(dialog.selectedIndex)
+            }
+            NvChoiceDialog(
+                title = dialog.title,
+                options = dialog.options,
+                selectedIndex = if (dialog.kind == ChoiceKind.MapTheme) draftIndex else dialog.selectedIndex,
+                onSelect = { index ->
+                    if (dialog.kind == ChoiceKind.MapTheme) {
+                        draftIndex = index
+                    } else {
+                        root.selectDialogOption(index)
+                        if (dialog.kind == ChoiceKind.Language) {
+                            onSelectDialogOption?.invoke(index)
+                        }
+                    }
+                },
+                onConfirm = if (dialog.kind == ChoiceKind.MapTheme) {
+                    { index ->
+                        root.selectDialogOption(index)
+                        onSelectMapTheme?.invoke(index)
+                    }
+                } else null,
+                onDismiss = root::dismissDialog,
+            )
+        }
 
         is DialogState.Text -> NvTextDialog(
             title = dialog.title,

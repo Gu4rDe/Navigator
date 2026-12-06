@@ -50,11 +50,8 @@ private fun PreviewWelcome() = WelcomeScreen(
 private fun PreviewMap() = MapScreen(
     state = previewState(),
     onSearch = {},
-    onBuildRoute = {},
     onEvent = {},
-    onStatus = {},
     onSettings = {},
-    onAbout = {},
     onRecenter = {},
 )
 

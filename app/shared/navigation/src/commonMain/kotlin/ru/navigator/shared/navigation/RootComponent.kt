@@ -52,15 +52,22 @@ sealed interface ScreenConfig {
  * [NavigatorSession]. Экраны остаются stateless и получают состояние + колбэки.
  */
 @Suppress("TooManyFunctions")
-class RootComponent(context: ComponentContext) : ComponentContext by context {
+class RootComponent(
+    context: ComponentContext,
+    initialMapTheme: ru.navigator.shared.domain.model.MapTheme? = null,
+) : ComponentContext by context {
 
     val session = NavigatorSession(
-        initialState = stateKeeper
+        initialState = (stateKeeper
             .consume(
                 key = NAVIGATOR_STATE_KEY,
                 strategy = ru.navigator.shared.domain.model.NavigatorState.serializer(),
             )
-            ?: ru.navigator.shared.domain.model.NavigatorState(history = DemoData.history),
+            ?: ru.navigator.shared.domain.model.NavigatorState(history = DemoData.history))
+            .let { state ->
+                if (initialMapTheme == null) state
+                else state.copy(settings = state.settings.copy(mapTheme = initialMapTheme))
+            },
     )
 
     init {
@@ -76,7 +83,7 @@ class RootComponent(context: ComponentContext) : ComponentContext by context {
     val stack: Value<ChildStack<ScreenConfig, ScreenComponent>> = childStack(
         source = navigation,
         serializer = ScreenConfig.serializer(),
-        initialConfiguration = ScreenConfig.Welcome,
+        initialConfiguration = ScreenConfig.Map,
         handleBackButton = true,
         childFactory = ::createChild,
     )

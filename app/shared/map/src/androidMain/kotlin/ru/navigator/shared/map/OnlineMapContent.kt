@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,18 +37,14 @@ internal fun OnlineMapContent(
     // Последняя камера переживает перезагрузку стиля (день/ночь).
     val lastCamera = remember { mutableStateOf<CameraPosition?>(null) }
     val retryCount = remember(styleUri) { mutableIntStateOf(0) }
-    // Смена стиля обновляет baseStyle у существующего MapState (внутри
-    // rememberMapState это SideEffect). Пересоздание через key(styleUri)
-    // иногда теряло surface: старый render session закрывался
-    // («Host surface lost»), новый не успевал привязаться, и карта
-    // оставалась пустой до перезапуска (NVG-TYYF).
-    val mapState = key(retryCount.intValue) {
-        rememberMapState(
-            baseStyle = BaseStyle.Uri(styleUri),
-            initialCameraPosition = lastCamera.value ?: camera.toCameraPosition(),
-        ) {
-            RouteLayers(routes)
-        }
+    // Единый MapState сохраняет Android render session и camera при смене
+    // дневного/ночного styleUri. key(styleUri/retry) пересоздавал состояние,
+    // закрывал SurfaceView и в гонке оставлял карту без повторного attach.
+    val mapState = rememberMapState(
+        baseStyle = BaseStyle.Uri(styleUri),
+        initialCameraPosition = lastCamera.value ?: camera.toCameraPosition(),
+    ) {
+        RouteLayers(routes)
     }
     ObserveMapCamera(mapState, onCameraChange) { lastCamera.value = it }
     ObserveUserPan(mapState, onUserPan)

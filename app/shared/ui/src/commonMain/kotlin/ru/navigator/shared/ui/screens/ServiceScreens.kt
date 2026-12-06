@@ -186,6 +186,7 @@ fun SettingsScreen(
     onOpenWarning: () -> Unit,
     onOpenMapTheme: () -> Unit,
     onOpenOfflineMaps: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     onAutoRecalculate: (Boolean) -> Unit,
     onSimulationMode: (Boolean) -> Unit,
     onReset: () -> Unit,
@@ -300,6 +301,15 @@ fun SettingsScreen(
                     onClick = onReset,
                     control = { NvGlyph(NvIcon.TrashCan, NavigatorColors.StatusError, Modifier.size(16.dp)) },
                     modifier = Modifier.testTag(NvTestTags.SettingsReset),
+                )
+            }
+            SectionCaption("О приложении", Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
+            CardGroup(Modifier.padding(horizontal = 16.dp)) {
+                NvSettingRow(
+                    "О программе",
+                    "Версия и лицензии",
+                    onClick = onOpenAbout,
+                    control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
                 )
             }
             BasicText(
