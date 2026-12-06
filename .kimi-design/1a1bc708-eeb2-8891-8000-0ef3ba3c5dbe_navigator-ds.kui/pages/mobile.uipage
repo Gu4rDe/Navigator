@@ -2620,22 +2620,6 @@ children:
                     fill: $text.disabled
                   }
           - {
-              id: settings.d4,
-              type: rect,
-              size: [ fill, 1 ],
-              fill: $divider.subtle,
-              margin: [ 0, 16 ]
-            }
-          - id: set.sim
-            type: instance
-            source: setting-row
-            size: [ fill, hug ]
-            values:
-              title: Режим симуляции
-              subtitle: Для Desktop и Web вместо GNSS
-              control:
-                - { id: sw.sim, type: instance, source: switch }
-          - {
               id: settings.d5,
               type: rect,
               size: [ fill, 1 ],

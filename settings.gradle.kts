@@ -16,8 +16,8 @@ dependencyResolutionManagement {
 }
 
 include(":core:model")
+include(":app:shared:domain")
 include(":app:shared:ui")
+include(":app:shared:map")
 include(":app:shared:navigation")
 include(":app:androidApp")
-include(":app:desktopApp")
-include(":app:webApp")

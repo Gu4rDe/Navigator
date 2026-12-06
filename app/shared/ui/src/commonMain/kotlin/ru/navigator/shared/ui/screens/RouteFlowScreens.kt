@@ -22,9 +22,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import ru.navigator.shared.domain.format.formatDistance
+import ru.navigator.shared.domain.format.formatShortDistance
+import ru.navigator.shared.domain.format.formatSpeed
+import ru.navigator.shared.domain.model.NavigatorState
+import ru.navigator.shared.domain.model.RouteOption
+import ru.navigator.shared.domain.model.RouteSource
+import ru.navigator.shared.domain.model.RouteTone
+import ru.navigator.shared.domain.model.Settings
+import ru.navigator.shared.domain.model.TravelMode
+import ru.navigator.shared.domain.model.Units
 import ru.navigator.shared.ui.components.DesignStatusBar
+import ru.navigator.shared.ui.components.LocalNavigatorAndroid
 import ru.navigator.shared.ui.components.NvButton
 import ru.navigator.shared.ui.components.NvButtonKind
 import ru.navigator.shared.ui.components.NvButtonSize
@@ -32,13 +43,12 @@ import ru.navigator.shared.ui.components.NvDivider
 import ru.navigator.shared.ui.components.NvGlyph
 import ru.navigator.shared.ui.components.NvIcon
 import ru.navigator.shared.ui.components.NvIconButton
-import ru.navigator.shared.ui.components.NvMapBase
 import ru.navigator.shared.ui.components.NvSegmented
 import ru.navigator.shared.ui.components.NvSettingRow
 import ru.navigator.shared.ui.components.NvSwitch
 import ru.navigator.shared.ui.components.NvTag
 import ru.navigator.shared.ui.components.NvTagTone
-import ru.navigator.shared.ui.components.mainRoutePath
+import ru.navigator.shared.ui.components.NvTestTags
 import ru.navigator.shared.ui.theme.HairlineBorder
 import ru.navigator.shared.ui.theme.NavigatorColors
 import ru.navigator.shared.ui.theme.NavigatorType
@@ -50,10 +60,19 @@ import ru.navigator.shared.ui.theme.overlayShadow
 
 @Composable
 fun BuildScreen(
+    state: NavigatorState,
     onBack: () -> Unit,
     onBuild: () -> Unit,
+    onSwap: () -> Unit,
+    onToggleTolls: (Boolean) -> Unit,
+    onToggleTraffic: (Boolean) -> Unit,
+    onToggleUnknown: (Boolean) -> Unit,
+    onToggleTraining: (Boolean) -> Unit,
+    onTravelMode: (TravelMode) -> Unit,
+    onDeparture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val settings = state.settings
     ScreenFrame(NavigatorColors.SurfaceBase, modifier) {
         Column(Modifier.fillMaxSize()) {
             DesignStatusBar(time = "14:32", light = false)
@@ -62,7 +81,13 @@ fun BuildScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NvIconButton(NvIcon.ArrowLeft, NavigatorColors.TextPrimary, onBack, modifier = Modifier.size(44.dp))
+                NvIconButton(
+                    NvIcon.ArrowLeft,
+                    NavigatorColors.TextPrimary,
+                    onBack,
+                    modifier = Modifier.size(44.dp),
+                    a11yLabel = "Назад",
+                )
                 BasicText("Маршрут", style = NavigatorType.Subtitle, modifier = Modifier.weight(1f))
                 NvTag("LIVE", tone = NvTagTone.Live)
             }
@@ -72,52 +97,77 @@ fun BuildScreen(
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(NavigatorColors.SurfaceCard)
+                    .testTag(NvTestTags.BuildEndpointsCard)
                     .border(HairlineBorder, RoundedCornerShape(12.dp)),
             ) {
-                Column(Modifier.fillMaxWidth().padding(4.dp)) {
+                Column(Modifier.fillMaxWidth().padding(4.dp).padding(end = 48.dp)) {
                     RouteEndpoint(
                         dot = { Box(Modifier.size(12.dp).background(NavigatorColors.StatusSuccess, PillShape)) },
                         caption = "Откуда",
-                        value = "Текущая позиция",
+                        value = state.origin.title,
                     )
                     NvDivider()
                     RouteEndpoint(
                         dot = { NvGlyph(NvIcon.LocationDot, NavigatorColors.StatusError, Modifier.size(13.dp)) },
                         caption = "Куда",
-                        value = "Тверская ул., 15",
+                        value = state.destination?.title ?: "Выберите точку назначения",
                     )
                 }
                 NvIconButton(
                     NvIcon.ArrowRightArrowLeft,
                     NavigatorColors.BrandPrimary,
-                    {},
+                    onSwap,
                     modifier = Modifier
-                        .offset(300.dp, 40.dp)
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 8.dp)
                         .size(40.dp)
                         .clip(PillShape)
                         .border(HairlineBorder, PillShape)
-                        .background(NavigatorColors.SurfaceCard),
+                        .background(NavigatorColors.SurfaceCard)
+                        .testTag(NvTestTags.BuildSwap),
                     large = false,
                     iconRotation = 90f,
+                    a11yLabel = "Поменять точки местами",
                 )
             }
             CardGroup(Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp)) {
                 NvSettingRow(
                     "Избегать платных",
                     "Платные участки и туннели",
-                    control = { NvSwitch(checked = false, onCheckedChange = {}) },
+                    onClick = { onToggleTolls(!settings.avoidTolls) },
+                    control = {
+                        NvSwitch(
+                            checked = settings.avoidTolls,
+                            onCheckedChange = onToggleTolls,
+                            modifier = Modifier.testTag(NvTestTags.BuildAvoidTolls),
+                        )
+                    },
                 )
                 NvDivider()
                 NvSettingRow(
                     "Избегать пробок",
                     "Пересчёт по LIVE-трафику",
-                    control = { NvSwitch(checked = true, onCheckedChange = {}) },
+                    onClick = { onToggleTraffic(!settings.avoidTraffic) },
+                    control = {
+                        NvSwitch(
+                            checked = settings.avoidTraffic,
+                            onCheckedChange = onToggleTraffic,
+                            modifier = Modifier.testTag(NvTestTags.BuildAvoidTraffic),
+                        )
+                    },
                 )
                 NvDivider()
                 NvSettingRow(
                     "Исключить дороги без данных",
                     "Участки с покрытием unknown",
-                    control = { NvSwitch(checked = true, onCheckedChange = {}) },
+                    onClick = { onToggleUnknown(!settings.excludeUnknown) },
+                    control = {
+                        NvSwitch(
+                            checked = settings.excludeUnknown,
+                            onCheckedChange = onToggleUnknown,
+                            modifier = Modifier.testTag(NvTestTags.BuildExcludeUnknown),
+                        )
+                    },
                 )
             }
             Row(
@@ -126,18 +176,34 @@ fun BuildScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText("Транспорт", style = NavigatorType.Caption, modifier = Modifier.weight(1f))
-                NvSegmented(listOf("Авто", "Пешком", "Вело"), selectedIndex = 0, onSelect = {})
+                NvSegmented(
+                    labels = TravelMode.entries.map { it.label },
+                    selectedIndex = TravelMode.entries.indexOf(settings.travelMode),
+                    onSelect = { index -> TravelMode.entries.getOrNull(index)?.let(onTravelMode) },
+                    modifier = Modifier.testTag(NvTestTags.BuildTravelWalk),
+                )
             }
             NvSettingRow(
                 title = "Отправление",
-                subtitle = "Сейчас, 14:32",
+                subtitle = departureLabel(settings),
+                onClick = onDeparture,
                 control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
-                modifier = Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier
+                    .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .testTag(NvTestTags.BuildDeparture),
             )
             NvSettingRow(
                 title = "Учебный сценарий",
                 subtitle = "Симуляция без GNSS, будет помечена",
-                control = { NvSwitch(checked = false, onCheckedChange = {}) },
+                onClick = { onToggleTraining(!settings.trainingScenario) },
+                control = {
+                    NvSwitch(
+                        checked = settings.trainingScenario,
+                        onCheckedChange = onToggleTraining,
+                        modifier = Modifier.testTag(NvTestTags.BuildTraining),
+                    )
+                },
                 modifier = Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp).clip(RoundedCornerShape(12.dp)),
             )
             Spacer(Modifier.weight(1f))
@@ -145,13 +211,16 @@ fun BuildScreen(
                 NvButton(
                     label = "Построить маршрут",
                     onClick = onBuild,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag(NvTestTags.BuildSubmit),
                     size = NvButtonSize.Large,
+                    enabled = state.destination != null,
                 )
             }
         }
     }
 }
+
+private fun departureLabel(settings: Settings): String = if (settings.departureDelayMin == 0) "Сейчас" else "Через ${settings.departureDelayMin} мин"
 
 @Composable
 private fun RouteEndpoint(dot: @Composable () -> Unit, caption: String, value: String) {
@@ -172,61 +241,33 @@ private fun RouteEndpoint(dot: @Composable () -> Unit, caption: String, value: S
 
 @Composable
 fun PreviewScreen(
+    state: NavigatorState,
     onBack: () -> Unit,
+    onSelectRoute: (String) -> Unit,
     onStart: () -> Unit,
     onSimulate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ScreenFrame(NavigatorColors.MapCanvas, modifier) {
-        NvMapBase {
-            OverlayPath(
-                Path().apply {
-                    moveTo(78f, 844f)
-                    lineTo(78f, 560f)
-                    quadraticTo(78f, 528f, 110f, 528f)
-                    lineTo(318f, 528f)
-                },
-                NavigatorColors.MapRoadMajor,
-                6f,
-            )
-            OverlayPath(
-                Path().apply {
-                    moveTo(198f, 844f)
-                    lineTo(198f, 380f)
-                    quadraticTo(198f, 340f, 238f, 340f)
-                    lineTo(318f, 340f)
-                    lineTo(318f, 528f)
-                },
-                NavigatorColors.MapRoadMajor,
-                6f,
-            )
-            OverlayPath(mainRoutePath(), NavigatorColors.BrandPrimary, 8f)
-            OverlayPath(
-                Path().apply {
-                    moveTo(198f, 700f)
-                    lineTo(198f, 640f)
-                },
-                NavigatorColors.StatusWarning,
-                8f,
-            )
-            PositionMarker(187, 689, accuracy = false)
-            DestinationPin(305, 494)
-        }
+    val routes = state.routes
+    val topChrome = if (LocalNavigatorAndroid.current) 16.dp else 64.dp
+    ScreenFrame(null, modifier) {
         DesignStatusBar(time = "14:32", light = true)
         NvIconButton(
             NvIcon.ArrowLeft,
             NavigatorColors.TextPrimary,
             onBack,
-            modifier = Modifier.offset(16.dp, 72.dp),
+            modifier = Modifier.offset(16.dp, topChrome),
+            a11yLabel = "Назад",
         )
         Row(
             modifier = Modifier
-                .offset(72.dp, 72.dp)
+                .offset(72.dp, topChrome)
                 .cardShadow(PillShape)
                 .clip(PillShape)
                 .background(NavigatorColors.SurfaceCard)
                 .padding(horizontal = 16.dp)
-                .height(44.dp),
+                .height(44.dp)
+                .testTag(NvTestTags.PreviewHeader),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -235,61 +276,85 @@ fun PreviewScreen(
         }
         Box(Modifier.align(Alignment.BottomStart)) {
             SheetColumn(height = 416, gap = 10) {
-                BasicText("3 варианта, данные на 14:32", style = NavigatorType.Caption)
-                RouteOptionRow(
-                    eta = "32 мин",
-                    meta = "18,4 км, в пути 28 мин, пробка 4 мин",
-                    tagLabel = "Быстрый",
-                    tagTone = NvTagTone.Success,
-                    selected = true,
-                )
-                RouteOptionRow(
-                    eta = "38 мин",
-                    meta = "19,2 км, без платных и без участков unknown",
-                    tagLabel = "Спокойный",
-                    tagTone = NvTagTone.Info,
-                    selected = false,
-                )
-                RouteOptionRow(
-                    eta = "41 мин",
-                    meta = "17,1 км, проезжает зону ДТП",
-                    tagLabel = "События",
-                    tagTone = NvTagTone.Warning,
-                    selected = false,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    NvButton(
-                        label = "Начать ведение",
-                        onClick = onStart,
-                        modifier = Modifier.weight(1f),
-                        size = NvButtonSize.Large,
-                        icon = NvIcon.Play,
+                if (routes.isEmpty()) {
+                    BasicText("Маршрут не найден", style = NavigatorType.Title)
+                    BasicText(
+                        "Вернитесь и измените параметры построения",
+                        style = NavigatorType.Caption,
                     )
                     NvButton(
-                        label = "Симуляция",
-                        onClick = onSimulate,
-                        size = NvButtonSize.Large,
+                        label = "Вернуться",
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth(),
                         kind = NvButtonKind.Secondary,
                     )
+                } else {
+                    BasicText("${routes.size} варианта, данные на 14:32", style = NavigatorType.Caption)
+                    routes.forEachIndexed { index, route ->
+                        RouteOptionRow(
+                            route = route,
+                            units = state.settings.units,
+                            settings = state.settings,
+                            selected = route.id == state.selectedRouteId,
+                            onClick = { onSelectRoute(route.id) },
+                            modifier = Modifier.testTag(
+                                when (index) {
+                                    0 -> NvTestTags.PreviewOption0
+                                    1 -> NvTestTags.PreviewOption1
+                                    else -> NvTestTags.PreviewOption2
+                                },
+                            ),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        NvButton(
+                            label = "Начать ведение",
+                            onClick = onStart,
+                            modifier = Modifier.weight(1f).testTag(NvTestTags.PreviewStart),
+                            size = NvButtonSize.Large,
+                            icon = NvIcon.Play,
+                            enabled = state.selectedRoute != null,
+                        )
+                        NvButton(
+                            label = "Симуляция",
+                            onClick = onSimulate,
+                            modifier = Modifier.testTag(NvTestTags.PreviewSimulate),
+                            size = NvButtonSize.Large,
+                            kind = NvButtonKind.Secondary,
+                            enabled = state.selectedRoute != null,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+private fun routeMeta(route: RouteOption, units: Units, settings: Settings): String {
+    val travel = (route.etaMin - route.trafficMin).coerceAtLeast(0)
+    val traffic = if (route.trafficMin > 0) "пробка ${route.trafficMin} мин" else "без пробок"
+    val extras = buildList {
+        if (settings.avoidTolls) add("без платных")
+        if (settings.excludeUnknown) add("без участков unknown")
+    }.joinToString(" и ")
+    val suffix = if (extras.isEmpty()) "" else ", $extras"
+    return "${formatDistance(route.distanceKm, units)}, в пути $travel мин, $traffic$suffix"
+}
+
 @Composable
 private fun RouteOptionRow(
-    eta: String,
-    meta: String,
-    tagLabel: String,
-    tagTone: NvTagTone,
+    route: RouteOption,
+    units: Units,
+    settings: Settings,
     selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(NavigatorColors.SurfaceCard)
@@ -298,46 +363,48 @@ private fun RouteOptionRow(
                     Modifier.border(2.dp, NavigatorColors.BrandPrimary, RoundedCornerShape(12.dp))
                 } else {
                     Modifier.border(HairlineBorder, RoundedCornerShape(12.dp))
-                }
+                },
             )
+            .clickable(onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier = Modifier.width(230.dp),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            BasicText(eta, style = NavigatorType.Title)
-            BasicText(meta, style = NavigatorType.Caption)
+            BasicText("${route.etaMin} мин", style = NavigatorType.Title)
+            BasicText(routeMeta(route, units, settings), style = NavigatorType.Caption)
         }
-        NvTag(tagLabel, tone = tagTone, dotVisible = false)
+        NvTag(route.tag, tone = routeTagTone(route.tone), dotVisible = false)
     }
+}
+
+private fun routeTagTone(tone: RouteTone): NvTagTone = when (tone) {
+    RouteTone.Success -> NvTagTone.Success
+    RouteTone.Info -> NvTagTone.Info
+    RouteTone.Warning -> NvTagTone.Warning
 }
 
 // ═══ 7. Активное ведение (screen.guidance) ═══
 
 @Composable
 fun GuidanceScreen(
+    state: NavigatorState,
     onFinish: () -> Unit,
+    onToggleMute: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ScreenFrame(NavigatorColors.MapCanvas, modifier) {
-        NvMapBase {
-            OverlayPath(mainRoutePath(), NavigatorColors.StatusUnknown, 8f)
-            OverlayPath(
-                Path().apply {
-                    moveTo(198f, 716f)
-                    lineTo(198f, 560f)
-                    quadraticTo(198f, 528f, 230f, 528f)
-                    lineTo(318f, 528f)
-                },
-                NavigatorColors.BrandPrimary,
-                8f,
-            )
-            PositionMarker(187, 689, accuracy = false)
-            DestinationPin(305, 494)
-        }
+    val guidance = state.guidance
+    val route = state.selectedRoute
+    val totalSec = guidance.totalSec.coerceAtLeast(1)
+    val fraction = (guidance.elapsedSec.toFloat() / totalSec).coerceIn(0f, 1f)
+    val remainingMin = ((totalSec - guidance.elapsedSec + 59) / 60).coerceAtLeast(0)
+    val aheadKm = (route?.distanceKm ?: 0.0) * (1.0 - fraction)
+    ScreenFrame(null, modifier) {
         DesignStatusBar(time = "14:32", light = true)
         Row(
             modifier = Modifier
@@ -358,7 +425,7 @@ fun GuidanceScreen(
             }
             Column(Modifier.width(196.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BasicText(
-                    "Через 300 м",
+                    "Через ${formatShortDistance(state.settings.warningDistanceM, state.settings.units)}",
                     style = NavigatorType.Caption.copy(
                         color = NavigatorColors.BrandPrimary,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
@@ -368,12 +435,38 @@ fun GuidanceScreen(
                 BasicText("ул. Охотный Ряд", style = NavigatorType.Body.copy(color = NavigatorColors.TextSecondary))
             }
             NvIconButton(
-                NvIcon.VolumeXmark,
+                if (guidance.muted) NvIcon.VolumeXmark else NvIcon.VolumeHigh,
                 NavigatorColors.TextSecondary,
-                {},
-                modifier = Modifier.size(44.dp),
+                onToggleMute,
+                modifier = Modifier.size(44.dp).testTag(NvTestTags.GuidanceMute),
                 elevated = false,
+                a11yLabel = if (guidance.muted) "Включить звук" else "Выключить звук",
             )
+        }
+        if (guidance.source == RouteSource.Replay) {
+            NvTag(
+                "СИМУЛЯЦИЯ",
+                tone = NvTagTone.Replay,
+                modifier = Modifier.offset(16.dp, 156.dp),
+            )
+        }
+        if (guidance.offRoute) {
+            Row(
+                modifier = Modifier
+                    .offset(16.dp, 190.dp)
+                    .width(358.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NavigatorColors.StatusWarningBg)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NvGlyph(NvIcon.TriangleExclamation, NavigatorColors.StatusWarning, Modifier.size(16.dp))
+                BasicText(
+                    "Вы сошли с маршрута, пересчёт через 5 с",
+                    style = NavigatorType.Strong.copy(color = NavigatorColors.StatusWarning),
+                )
+            }
         }
         Column(
             modifier = Modifier
@@ -383,11 +476,25 @@ fun GuidanceScreen(
                 .clip(PillShape)
                 .background(NavigatorColors.SurfaceCard),
         ) {
-            Box(Modifier.fillMaxWidth().height(44.dp).clickable { }, contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clickable(onClick = onZoomIn)
+                    .testTag(NvTestTags.GuidanceZoomIn),
+                contentAlignment = Alignment.Center,
+            ) {
                 BasicText("+", style = NavigatorType.Title.copy(color = NavigatorColors.TextSecondary))
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(1.dp).background(NavigatorColors.DividerSubtle))
-            Box(Modifier.fillMaxWidth().height(44.dp).clickable { }, contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clickable(onClick = onZoomOut)
+                    .testTag(NvTestTags.GuidanceZoomOut),
+                contentAlignment = Alignment.Center,
+            ) {
                 BasicText("−", style = NavigatorType.Title.copy(color = NavigatorColors.TextSecondary))
             }
         }
@@ -402,28 +509,34 @@ fun GuidanceScreen(
                         BasicText("прибытие", style = NavigatorType.Caption)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BasicText("26 мин", style = NavigatorType.Title)
+                        BasicText("$remainingMin мин", style = NavigatorType.Title)
                         BasicText("осталось", style = NavigatorType.Caption)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        BasicText("12,4 км", style = NavigatorType.Title)
+                        BasicText(formatDistance(aheadKm, state.settings.units), style = NavigatorType.Title)
                         BasicText("впереди", style = NavigatorType.Caption)
                     }
                 }
                 Box(
                     Modifier.fillMaxWidth().height(6.dp).background(NavigatorColors.DividerSubtle, PillShape),
                 ) {
-                    Box(Modifier.width(128.dp).height(6.dp).background(NavigatorColors.BrandPrimary, PillShape))
+                    Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(NavigatorColors.BrandPrimary, PillShape))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BasicText("Далее", style = NavigatorType.Caption)
-                    NextManeuverRow(NvIcon.ArrowLeft, "Через 1,2 км, налево на ул. Тверская")
-                    NextManeuverRow(NvIcon.FlagCheckered, "Через 3,8 км, прибытие справа")
+                    NextManeuverRow(
+                        NvIcon.ArrowLeft,
+                        "Через ${formatShortDistance(1200, state.settings.units)}, налево на ул. Тверская",
+                    )
+                    NextManeuverRow(
+                        NvIcon.FlagCheckered,
+                        "Через ${formatShortDistance(3800, state.settings.units)}, прибытие справа",
+                    )
                 }
                 NvButton(
                     label = "Завершить маршрут",
                     onClick = onFinish,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag(NvTestTags.GuidanceFinish),
                     kind = NvButtonKind.Secondary,
                 )
             }
@@ -446,10 +559,13 @@ private fun NextManeuverRow(icon: NvIcon, text: String) {
 
 @Composable
 fun ArrivalScreen(
+    state: NavigatorState,
     onToMap: () -> Unit,
     onReverse: () -> Unit,
+    onRate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val stats = state.arrival
     ScreenFrame(NavigatorColors.SurfaceBase, modifier) {
         Column(Modifier.fillMaxSize()) {
             DesignStatusBar(time = "14:58", light = false)
@@ -466,7 +582,7 @@ fun ArrivalScreen(
                 }
                 BasicText("Вы приехали", style = NavigatorType.H1)
                 BasicText(
-                    "Тверская ул., 15, прибытие 14:58",
+                    "${state.destination?.title ?: "Тверская ул., 15"}, прибытие 14:58",
                     style = NavigatorType.Body.copy(color = NavigatorColors.TextSecondary),
                 )
                 NvTag("LIVE, обновления остановлены", tone = NvTagTone.Live)
@@ -481,12 +597,29 @@ fun ArrivalScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ArrivalStat("18,4 км", "расстояние", Modifier.weight(1f))
-                    ArrivalStat("31 мин", "время в пути", Modifier.weight(1f))
+                    ArrivalStat(
+                        formatDistance(stats?.distanceKm ?: 18.4, state.settings.units),
+                        "расстояние",
+                        Modifier.weight(1f),
+                    )
+                    ArrivalStat(
+                        "${stats?.durationMin ?: 31} мин",
+                        "время в пути",
+                        Modifier.weight(1f),
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ArrivalStat("36 км/ч", "средняя скорость", Modifier.weight(1f))
-                    ArrivalStat("+3 мин", "отклонение от плана", Modifier.weight(1f), valueColor = NavigatorColors.StatusWarning)
+                    ArrivalStat(
+                        formatSpeed(stats?.avgSpeedKph ?: 36, state.settings.units),
+                        "средняя скорость",
+                        Modifier.weight(1f),
+                    )
+                    ArrivalStat(
+                        "+${stats?.deviationMin ?: 3} мин",
+                        "отклонение от плана",
+                        Modifier.weight(1f),
+                        valueColor = NavigatorColors.StatusWarning,
+                    )
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -494,16 +627,37 @@ fun ArrivalScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                NvButton("Вернуться на карту", onToMap, Modifier.fillMaxWidth(), size = NvButtonSize.Large)
-                NvButton("Обратный маршрут", onReverse, Modifier.fillMaxWidth(), kind = NvButtonKind.Secondary)
-                NvButton("Оценить поездку", {}, Modifier.fillMaxWidth(), kind = NvButtonKind.Ghost)
+                NvButton(
+                    "Вернуться на карту",
+                    onToMap,
+                    Modifier.fillMaxWidth().testTag(NvTestTags.ArrivalToMap),
+                    size = NvButtonSize.Large,
+                )
+                NvButton(
+                    "Обратный маршрут",
+                    onReverse,
+                    Modifier.fillMaxWidth().testTag(NvTestTags.ArrivalReverse),
+                    kind = NvButtonKind.Secondary,
+                )
+                NvButton(
+                    if (state.tripRated) "Спасибо за оценку" else "Оценить поездку",
+                    onRate,
+                    Modifier.fillMaxWidth().testTag(NvTestTags.ArrivalRate),
+                    kind = NvButtonKind.Ghost,
+                    enabled = !state.tripRated,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ArrivalStat(value: String, label: String, modifier: Modifier = Modifier, valueColor: Color = NavigatorColors.TextPrimary) {
+private fun ArrivalStat(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = NavigatorColors.TextPrimary,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         BasicText(value, style = NavigatorType.Title.copy(color = valueColor))
         BasicText(label, style = NavigatorType.Caption)

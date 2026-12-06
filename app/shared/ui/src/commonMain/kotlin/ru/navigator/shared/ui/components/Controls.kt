@@ -11,13 +11,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import ru.navigator.shared.ui.theme.HairlineBorder
 import ru.navigator.shared.ui.theme.NavigatorColors
@@ -104,6 +115,82 @@ fun NvInput(
     }
 }
 
+/**
+ * Редактируемое поле поиска: визуал `input`, BasicTextField внутри,
+ * очистка и IME-действие «Поиск».
+ */
+@Composable
+fun NvTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    state: NvInputState = NvInputState.Default,
+    onClear: (() -> Unit)? = null,
+    tag: String? = null,
+    clearTag: String? = null,
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+) {
+    val stroke = when (state) {
+        NvInputState.Focus -> androidx.compose.foundation.BorderStroke(2.dp, NavigatorColors.BrandPrimary)
+        NvInputState.Error -> androidx.compose.foundation.BorderStroke(2.dp, NavigatorColors.StatusError)
+        else -> HairlineBorder
+    }
+    val shape = RoundedCornerShape(NavigatorRadius.Md)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(shape)
+            .background(NavigatorColors.SurfaceCard)
+            .border(stroke, shape)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NvGlyph(NvIcon.MagnifyingGlass, NavigatorColors.TextDisabled, Modifier.size(18.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                BasicText(
+                    text = placeholder,
+                    style = NavigatorType.Body.copy(color = NavigatorColors.TextDisabled),
+                    maxLines = 1,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = NavigatorType.Body.copy(color = NavigatorColors.TextPrimary),
+                cursorBrush = SolidColor(NavigatorColors.BrandPrimary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+                    .then(
+                        if (focusRequester != null) {
+                            Modifier.focusRequester(focusRequester)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
+        if (value.isNotEmpty() && onClear != null) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .then(if (clearTag != null) Modifier.testTag(clearTag) else Modifier)
+                    .semantics { contentDescription = "Очистить" }
+                    .clickable(onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
+                NvGlyph(NvIcon.Xmark, NavigatorColors.TextSecondary, Modifier.size(12.dp))
+            }
+        }
+    }
+}
+
 enum class NvAlertTone(val container: Color, val icon: NvIcon, val iconTint: Color) {
     Info(NavigatorColors.StatusInfoBg, NvIcon.CircleInfo, NavigatorColors.StatusInfo),
     Success(NavigatorColors.StatusSuccessBg, NvIcon.CircleCheck, NavigatorColors.StatusSuccess),
@@ -179,7 +266,7 @@ fun NvListItem(
     }
 }
 
-/** Компонент `switch`. */
+/** Компонент `switch`. Вся площадь 48×48 — цель нажатия, трек 44×26. */
 @Composable
 fun NvSwitch(
     checked: Boolean,
@@ -188,18 +275,24 @@ fun NvSwitch(
 ) {
     Box(
         modifier = modifier
-            .size(44.dp, 26.dp)
-            .clip(PillShape)
-            .background(if (checked) NavigatorColors.BrandPrimary else NavigatorColors.TextDisabled)
-            .clickable { onCheckedChange(!checked) },
+            .size(48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
-                .padding(horizontal = 3.dp)
-                .size(20.dp)
-                .background(NavigatorColors.SurfaceCard, PillShape),
-        )
+                .size(44.dp, 26.dp)
+                .clip(PillShape)
+                .background(if (checked) NavigatorColors.BrandPrimary else NavigatorColors.TextDisabled),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = 3.dp)
+                    .size(20.dp)
+                    .background(NavigatorColors.SurfaceCard, PillShape),
+            )
+        }
     }
 }
 
@@ -226,7 +319,7 @@ fun NvSegmented(
                     .height(32.dp)
                     .clip(shape)
                     .background(if (selected) NavigatorColors.SurfaceCard else Color.Transparent)
-                    .clickable { onSelect(index) }
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {

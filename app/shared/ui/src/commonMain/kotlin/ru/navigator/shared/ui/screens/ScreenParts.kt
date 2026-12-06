@@ -1,8 +1,8 @@
 package ru.navigator.shared.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,26 +19,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ru.navigator.shared.ui.components.DesignHomeIndicator
+import ru.navigator.shared.ui.components.LocalNavigatorAndroid
+import ru.navigator.shared.ui.components.LocalNavigatorSystemBarPadding
 import ru.navigator.shared.ui.components.NvGlyph
 import ru.navigator.shared.ui.components.NvIcon
+import ru.navigator.shared.ui.components.NvTestTags
 import ru.navigator.shared.ui.theme.NavigatorColors
 import ru.navigator.shared.ui.theme.NavigatorType
 import ru.navigator.shared.ui.theme.PillShape
 import ru.navigator.shared.ui.theme.overlayShadow
 
-/** Корень экрана макета 390×844 с домашним индикатором поверх. */
+/** Корень экрана макета 390×844 с домашним индикатором поверх. [background] = null — без заливки (мап-экраны поверх полноэкранной карты). */
 @Composable
 fun ScreenFrame(
-    background: Color,
+    background: Color?,
     modifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
-    Box(modifier.fillMaxSize().background(background)) {
+    val baseModifier = modifier.fillMaxSize()
+        .then(if (background != null) Modifier.background(background) else Modifier)
+    val frameModifier = if (LocalNavigatorAndroid.current) {
+        baseModifier.padding(LocalNavigatorSystemBarPadding.current)
+    } else {
+        baseModifier
+    }
+    Box(frameModifier) {
         content()
         DesignHomeIndicator(light = false, modifier = Modifier.offset(128.dp, 827.dp))
     }
@@ -78,29 +87,24 @@ private fun SheetGrabber() {
     }
 }
 
-/** Путь-оверлей на карте в координатах макета (например, линия маршрута). */
+/** Маркер текущей позиции: круг точности + точка. Контент для гео-слоя карты. */
 @Composable
-fun OverlayPath(path: Path, color: Color, width: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxSize()) {
-        drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round))
-    }
-}
-
-/** Маркер текущей позиции: круг точности + точка. */
-@Composable
-fun PositionMarker(x: Int, y: Int, modifier: Modifier = Modifier, accuracy: Boolean = true) {
-    Box(modifier) {
+fun PositionMarkerDot(
+    modifier: Modifier = Modifier,
+    accuracy: Boolean = true,
+    accuracyRadius: Dp = 64.dp,
+) {
+    val size = if (accuracy) accuracyRadius.coerceAtLeast(22.dp) else 22.dp
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
         if (accuracy) {
             Box(
                 Modifier
-                    .offset(x.dp, y.dp)
-                    .size(64.dp)
+                    .fillMaxSize()
                     .background(Color(0x261677FF), PillShape),
             )
         }
         Box(
             Modifier
-                .offset((x + 21).dp, (y + 21).dp)
                 .size(22.dp)
                 .background(NavigatorColors.BrandPrimary, PillShape)
                 .border(3.dp, NavigatorColors.SurfaceCard, PillShape),
@@ -108,25 +112,33 @@ fun PositionMarker(x: Int, y: Int, modifier: Modifier = Modifier, accuracy: Bool
     }
 }
 
-/** Красный пин назначения (fas:location-dot). */
+/** Красный пин назначения (fas:location-dot). Контент для гео-слоя карты. */
 @Composable
-fun DestinationPin(x: Int, y: Int, modifier: Modifier = Modifier, width: Int = 26, height: Int = 34) {
-    NvGlyph(
-        NvIcon.LocationDot,
-        NavigatorColors.StatusError,
-        modifier.offset(x.dp, y.dp).size(width.dp, height.dp),
-    )
-}
-
-/** Маркер события ИТС на карте (кружок с car-burst). */
-@Composable
-fun EventMarker(x: Int, y: Int, modifier: Modifier = Modifier) {
+fun DestinationPinMarker(
+    modifier: Modifier = Modifier,
+    width: Int = 26,
+    height: Int = 34,
+    onClick: (() -> Unit)? = null,
+) {
     Box(
         modifier
-            .offset(x.dp, y.dp)
+            .size(width.dp, height.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        NvGlyph(NvIcon.LocationDot, NavigatorColors.StatusError, Modifier.fillMaxSize())
+    }
+}
+
+/** Маркер события ИТС на карте (кружок с car-burst). Контент для гео-слоя карты. */
+@Composable
+fun EventMarkerBadge(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    Box(
+        modifier
             .size(28.dp)
             .background(NavigatorColors.StatusWarning, PillShape)
-            .border(2.dp, NavigatorColors.SurfaceCard, PillShape),
+            .border(2.dp, NavigatorColors.SurfaceCard, PillShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .testTag(NvTestTags.MapEventMarker),
         contentAlignment = Alignment.Center,
     ) {
         NvGlyph(NvIcon.CarBurst, NavigatorColors.TextInverse, Modifier.size(14.dp))

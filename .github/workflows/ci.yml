@@ -45,9 +45,6 @@ jobs:
           :app:androidApp:lintDebug :app:androidApp:assembleDebug
           --stacktrace --console=plain
 
-      - name: Сборка веб-таргета
-        run: ./gradlew :app:webApp:jsBrowserDevelopmentWebpack --stacktrace --console=plain
-
       - name: Отчёты и APK
         if: always()
         uses: actions/upload-artifact@v7
@@ -60,3 +57,41 @@ jobs:
             **/build/reports/ktlint/**
             app/androidApp/build/reports/**
             app/androidApp/build/outputs/apk/debug/*.apk
+
+  android-ui:
+    name: Android UI-тесты
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: verify
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Настроить Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Pixel 6 API 36 UI-тесты
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          script: ./gradlew :app:androidApp:connectedDebugAndroidTest --stacktrace --console=plain
+
+      - name: Отчёты UI-тестов
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-ui-reports
+          retention-days: 7
+          path: |
+            app/androidApp/build/reports/androidTests/**
+            app/androidApp/build/outputs/androidTest-results/connected/**

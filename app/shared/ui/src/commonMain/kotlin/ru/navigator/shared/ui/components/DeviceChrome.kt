@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,12 +21,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.navigator.shared.ui.theme.PillShape
 
+val LocalNavigatorAndroid = compositionLocalOf { false }
+val LocalNavigatorSystemBarPadding = compositionLocalOf { androidx.compose.foundation.layout.PaddingValues() }
+
 /**
  * Декоративный статус-бар из макета (ios-status-bar): время и иконки
  * сигнал/wifi/батарея. `light` — белый вариант для экранов с картой.
  */
 @Composable
 fun DesignStatusBar(time: String, light: Boolean, modifier: Modifier = Modifier) {
+    if (LocalNavigatorAndroid.current) return
     val tint = if (light) Color.White else Color.Black
     Row(
         modifier = modifier
@@ -57,6 +62,7 @@ fun DesignStatusBar(time: String, light: Boolean, modifier: Modifier = Modifier)
 /** Декоративный индикатор Home из макета (ios-home-indicator). */
 @Composable
 fun DesignHomeIndicator(light: Boolean, modifier: Modifier = Modifier) {
+    if (LocalNavigatorAndroid.current) return
     Box(
         modifier = modifier
             .size(134.dp, 5.dp)

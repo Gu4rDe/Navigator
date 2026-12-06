@@ -12,11 +12,6 @@ kotlin {
         compileSdk = 36
         minSdk = 26
     }
-    jvm("desktop")
-    js {
-        browser()
-        binaries.executable()
-    }
     iosArm64()
     iosSimulatorArm64()
 
@@ -25,6 +20,8 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
+            implementation(project(":app:shared:domain"))
+            implementation(project(":app:shared:map"))
         }
     }
 }

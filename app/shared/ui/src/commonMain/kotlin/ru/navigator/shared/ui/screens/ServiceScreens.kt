@@ -20,8 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ru.navigator.shared.domain.model.NavigatorState
+import ru.navigator.shared.domain.model.Scenario
+import ru.navigator.shared.domain.model.SimulationSpeed
+import ru.navigator.shared.domain.model.SourceState
+import ru.navigator.shared.domain.session.LicenseKind
 import ru.navigator.shared.ui.components.DesignStatusBar
 import ru.navigator.shared.ui.components.NvAlert
 import ru.navigator.shared.ui.components.NvButton
@@ -31,11 +37,13 @@ import ru.navigator.shared.ui.components.NvDivider
 import ru.navigator.shared.ui.components.NvGlyph
 import ru.navigator.shared.ui.components.NvIcon
 import ru.navigator.shared.ui.components.NvIconButton
+import ru.navigator.shared.ui.components.NvIconButtonKind
 import ru.navigator.shared.ui.components.NvSegmented
 import ru.navigator.shared.ui.components.NvSettingRow
 import ru.navigator.shared.ui.components.NvSwitch
 import ru.navigator.shared.ui.components.NvTag
 import ru.navigator.shared.ui.components.NvTagTone
+import ru.navigator.shared.ui.components.NvTestTags
 import ru.navigator.shared.ui.theme.NavigatorColors
 import ru.navigator.shared.ui.theme.NavigatorType
 import ru.navigator.shared.ui.theme.PillShape
@@ -44,9 +52,13 @@ import ru.navigator.shared.ui.theme.PillShape
 
 @Composable
 fun EventScreen(
+    state: NavigatorState,
     onBack: () -> Unit,
+    onRecalculate: () -> Unit,
+    onShowOnMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val event = state.event
     ScreenFrame(NavigatorColors.SurfaceBase, modifier) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             DesignStatusBar(time = "14:32", light = false)
@@ -55,9 +67,15 @@ fun EventScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NvIconButton(NvIcon.ArrowLeft, NavigatorColors.TextPrimary, onBack, modifier = Modifier.size(44.dp))
+                NvIconButton(
+                    NvIcon.ArrowLeft,
+                    NavigatorColors.TextPrimary,
+                    onBack,
+                    modifier = Modifier.size(44.dp),
+                    a11yLabel = "Назад",
+                )
                 BasicText("Событие ИТС", style = NavigatorType.Subtitle, modifier = Modifier.weight(1f))
-                NvTag("Активно", tone = NvTagTone.Success)
+                NvTag(if (event.active) "Активно" else "Завершено", tone = NvTagTone.Success)
             }
             Row(
                 modifier = Modifier
@@ -79,16 +97,16 @@ fun EventScreen(
                     modifier = Modifier.width(150.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    BasicText("ДТП", style = NavigatorType.Title)
-                    BasicText("Тверская ул., 300 м впереди по маршруту", style = NavigatorType.Caption)
+                    BasicText(event.title, style = NavigatorType.Title)
+                    BasicText(event.location, style = NavigatorType.Caption)
                 }
                 Spacer(Modifier.weight(1f))
-                NvTag("Серьёзное", tone = NvTagTone.Error, dotVisible = false)
+                NvTag(event.severity, tone = NvTagTone.Error, dotVisible = false)
             }
             CardGroup(Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp)) {
                 NvSettingRow(
                     "Срок действия",
-                    "с 14:10 до 15:30, истекает через 58 мин",
+                    "с ${event.fromTime} до ${event.toTime}, истекает через 58 мин",
                     control = { NvGlyph(NvIcon.Clock, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
                 )
                 NvDivider()
@@ -108,12 +126,17 @@ fun EventScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BasicText("Достоверность", style = NavigatorType.Body)
-                        BasicText("87%", style = NavigatorType.Strong)
+                        BasicText("${event.confidence}%", style = NavigatorType.Strong)
                     }
                     Box(
                         Modifier.fillMaxWidth().height(6.dp).background(NavigatorColors.DividerSubtle, PillShape),
                     ) {
-                        Box(Modifier.width(284.dp).height(6.dp).background(NavigatorColors.StatusSuccess, PillShape))
+                        Box(
+                            Modifier
+                                .fillMaxWidth(event.confidence / 100f)
+                                .height(6.dp)
+                                .background(NavigatorColors.StatusSuccess, PillShape),
+                        )
                     }
                 }
             }
@@ -127,18 +150,25 @@ fun EventScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 BasicText("Описание", style = NavigatorType.Caption)
-                BasicText(
-                    "Столкновение двух автомобилей, занята правая полоса. Объезд по левой полосе, скорость потока 12 км/ч.",
-                    style = NavigatorType.Body,
-                )
+                BasicText(event.description, style = NavigatorType.Body)
             }
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                NvButton("Пересчитать маршрут", {}, Modifier.fillMaxWidth(), size = NvButtonSize.Large)
-                NvButton("Показать на карте", onBack, Modifier.fillMaxWidth(), kind = NvButtonKind.Secondary)
+                NvButton(
+                    "Пересчитать маршрут",
+                    onRecalculate,
+                    Modifier.fillMaxWidth().testTag(NvTestTags.EventRecalculate),
+                    size = NvButtonSize.Large,
+                )
+                NvButton(
+                    "Показать на карте",
+                    onShowOnMap,
+                    Modifier.fillMaxWidth().testTag(NvTestTags.EventOnMap),
+                    kind = NvButtonKind.Secondary,
+                )
             }
         }
     }
@@ -148,31 +178,56 @@ fun EventScreen(
 
 @Composable
 fun SettingsScreen(
+    state: NavigatorState,
     onBack: () -> Unit,
+    onOpenLanguage: () -> Unit,
+    onOpenVoice: () -> Unit,
+    onOpenUnits: () -> Unit,
+    onOpenWarning: () -> Unit,
+    onOpenMapTheme: () -> Unit,
+    onOpenOfflineMaps: () -> Unit = {},
+    onAutoRecalculate: (Boolean) -> Unit,
+    onSimulationMode: (Boolean) -> Unit,
+    onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val settings = state.settings
     ScreenFrame(NavigatorColors.SurfaceBase, modifier) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .testTag(NvTestTags.SettingsScroll),
+        ) {
             DesignStatusBar(time = "14:32", light = false)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NvIconButton(NvIcon.ArrowLeft, NavigatorColors.TextPrimary, onBack, modifier = Modifier.size(44.dp))
+                NvIconButton(
+                    NvIcon.ArrowLeft,
+                    NavigatorColors.TextPrimary,
+                    onBack,
+                    modifier = Modifier.size(44.dp),
+                    a11yLabel = "Назад",
+                )
                 BasicText("Настройки", style = NavigatorType.Subtitle, modifier = Modifier.weight(1f))
             }
             SectionCaption("Голос и язык", Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
             CardGroup(Modifier.padding(horizontal = 16.dp)) {
                 NvSettingRow(
                     "Язык",
-                    "Русский",
+                    settings.language.label,
+                    onClick = onOpenLanguage,
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag(NvTestTags.SettingsLanguage),
                 )
                 NvDivider()
                 NvSettingRow(
                     "Голос подсказок",
-                    "Алёна, женский",
+                    settings.voice.label,
+                    onClick = onOpenVoice,
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
                 )
             }
@@ -180,41 +235,71 @@ fun SettingsScreen(
             CardGroup(Modifier.padding(horizontal = 16.dp)) {
                 NvSettingRow(
                     "Единицы измерения",
-                    "Километры",
+                    settings.units.label,
+                    onClick = onOpenUnits,
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag(NvTestTags.SettingsUnits),
                 )
                 NvDivider()
                 NvSettingRow(
                     "Авто-пересчёт маршрута",
                     "При сходе или изменении трафика",
-                    control = { NvSwitch(checked = true, onCheckedChange = {}) },
+                    onClick = { onAutoRecalculate(!settings.autoRecalculate) },
+                    control = {
+                        NvSwitch(
+                            checked = settings.autoRecalculate,
+                            onCheckedChange = onAutoRecalculate,
+                            modifier = Modifier.testTag(NvTestTags.SettingsAutoRecalculate),
+                        )
+                    },
                 )
                 NvDivider()
                 NvSettingRow(
                     "Порог предупреждений",
-                    "За 300 м до манёвра",
+                    "${settings.warningDistanceM} м",
+                    onClick = onOpenWarning,
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag(NvTestTags.SettingsWarning),
                 )
             }
             SectionCaption("Карта и данные", Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
             CardGroup(Modifier.padding(horizontal = 16.dp)) {
                 NvSettingRow(
                     "Режим карты",
-                    "Авто, день и ночь",
+                    settings.mapTheme.label,
+                    onClick = onOpenMapTheme,
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag(NvTestTags.SettingsMapTheme),
+                )
+                NvDivider()
+                NvSettingRow(
+                    "Офлайн-карты",
+                    "Загрузка и управление сохранёнными областями",
+                    onClick = onOpenOfflineMaps,
+                    control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag(NvTestTags.SettingsOfflineMaps),
                 )
                 NvDivider()
                 NvSettingRow(
                     "Режим симуляции",
-                    "Для Desktop и Web вместо GNSS",
-                    control = { NvSwitch(checked = false, onCheckedChange = {}) },
+                    "Для ручной проверки маршрутов без GNSS",
+                    onClick = { onSimulationMode(!settings.simulationMode) },
+                    control = {
+                        NvSwitch(
+                            checked = settings.simulationMode,
+                            onCheckedChange = onSimulationMode,
+                            modifier = Modifier.testTag(NvTestTags.SettingsSimulation),
+                        )
+                    },
                 )
                 NvDivider()
                 NvSettingRow(
                     title = "Сбросить локальные данные",
                     subtitle = "История, сохранённые точки, DataStore",
                     titleColor = NavigatorColors.StatusError,
+                    onClick = onReset,
                     control = { NvGlyph(NvIcon.TrashCan, NavigatorColors.StatusError, Modifier.size(16.dp)) },
+                    modifier = Modifier.testTag(NvTestTags.SettingsReset),
                 )
             }
             BasicText(
@@ -230,20 +315,39 @@ fun SettingsScreen(
 
 @Composable
 fun StatusScreen(
+    state: NavigatorState,
     onBack: () -> Unit,
+    onPlay: () -> Unit,
+    onPause: () -> Unit,
+    onSpeed: (SimulationSpeed) -> Unit,
+    onScenario: (Scenario) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val guidance = state.guidance
+    val totalSec = guidance.totalSec.coerceAtLeast(1)
+    val fraction = (guidance.elapsedSec.toFloat() / totalSec).coerceIn(0f, 1f)
     ScreenFrame(NavigatorColors.SurfaceBase, modifier) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .testTag(NvTestTags.StatusScroll),
+        ) {
             DesignStatusBar(time = "14:32", light = false)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NvIconButton(NvIcon.ArrowLeft, NavigatorColors.TextPrimary, onBack, modifier = Modifier.size(44.dp))
+                NvIconButton(
+                    NvIcon.ArrowLeft,
+                    NavigatorColors.TextPrimary,
+                    onBack,
+                    modifier = Modifier.size(44.dp),
+                    a11yLabel = "Назад",
+                )
                 BasicText("Статус и симуляция", style = NavigatorType.Subtitle, modifier = Modifier.weight(1f))
-                NvTag("LIVE", tone = NvTagTone.Live)
+                NvTag(if (state.offline) "OFFLINE" else "LIVE", tone = if (state.offline) NvTagTone.Warning else NvTagTone.Live)
             }
             Column(
                 modifier = Modifier
@@ -257,23 +361,20 @@ fun StatusScreen(
                     style = NavigatorType.Strong,
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp, start = 16.dp, end = 16.dp, bottom = 4.dp),
                 )
-                NvSettingRow(
-                    "Маршруты",
-                    "обновлено 14:32:10, 12 с назад",
-                    control = { NvTag("OK", tone = NvTagTone.Success, dotVisible = false) },
-                )
-                NvDivider()
-                NvSettingRow(
-                    "Пробки",
-                    "обновлено 14:31:58, 24 с назад",
-                    control = { NvTag("OK", tone = NvTagTone.Success, dotVisible = false) },
-                )
-                NvDivider()
-                NvSettingRow(
-                    "События",
-                    "данные на 14:20, задержка потока",
-                    control = { NvTag("Stale", tone = NvTagTone.Warning, dotVisible = false) },
-                )
+                state.sources.forEachIndexed { index, source ->
+                    if (index > 0) NvDivider()
+                    NvSettingRow(
+                        source.title,
+                        source.updated,
+                        control = {
+                            NvTag(
+                                sourceLabel(source.state),
+                                tone = sourceTone(source.state),
+                                dotVisible = false,
+                            )
+                        },
+                    )
+                }
             }
             Column(
                 modifier = Modifier
@@ -290,13 +391,22 @@ fun StatusScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText("Покрытие картой", style = NavigatorType.Strong)
-                    BasicText("82%", style = NavigatorType.Strong)
+                    BasicText("${state.coveragePercent}%", style = NavigatorType.Strong)
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).background(NavigatorColors.DividerSubtle, PillShape)) {
-                    Box(Modifier.width(268.dp).height(6.dp).background(NavigatorColors.BrandPrimary, PillShape))
+                    Box(
+                        Modifier
+                            .fillMaxWidth(state.coveragePercent / 100f)
+                            .height(6.dp)
+                            .background(NavigatorColors.BrandPrimary, PillShape),
+                    )
                 }
                 BasicText(
-                    "Районы Север и Восток без данных показаны серым, а не зелёным",
+                    if (state.noCoverage) {
+                        "Районы Север и Восток без данных показаны серым"
+                    } else {
+                        "Районы Север и Восток без данных показаны серым, а не зелёным"
+                    },
                     style = NavigatorType.Caption,
                 )
             }
@@ -310,13 +420,20 @@ fun StatusScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NvGlyph(NvIcon.CircleCheck, NavigatorColors.StatusSuccess, Modifier.size(18.dp))
+                NvGlyph(
+                    if (state.offline) NvIcon.CircleExclamation else NvIcon.CircleCheck,
+                    if (state.offline) NavigatorColors.StatusWarning else NavigatorColors.StatusSuccess,
+                    Modifier.size(18.dp),
+                )
                 Column(
                     modifier = Modifier.width(280.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    BasicText("Ошибок нет", style = NavigatorType.Strong)
-                    BasicText("За последний час, API отвечает стабильно", style = NavigatorType.Caption)
+                    BasicText(if (state.offline) "Нет сети" else "Ошибок нет", style = NavigatorType.Strong)
+                    BasicText(
+                        if (state.offline) "Показаны последние сохранённые данные" else "За последний час, API отвечает стабильно",
+                        style = NavigatorType.Caption,
+                    )
                 }
             }
             Column(
@@ -333,29 +450,88 @@ fun StatusScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    NvIconButton(NvIcon.Play, NavigatorColors.TextInverse, {}, kind = ru.navigator.shared.ui.components.NvIconButtonKind.Primary)
-                    NvIconButton(NvIcon.Pause, NavigatorColors.TextSecondary, {}, elevated = false)
-                    NvSegmented(listOf("1×", "2×", "4×"), selectedIndex = 0, onSelect = {})
+                    NvIconButton(
+                        NvIcon.Play,
+                        NavigatorColors.TextInverse,
+                        onPlay,
+                        modifier = Modifier.testTag(NvTestTags.StatusPlay),
+                        kind = NvIconButtonKind.Primary,
+                        a11yLabel = "Запустить симуляцию",
+                    )
+                    NvIconButton(
+                        NvIcon.Pause,
+                        NavigatorColors.TextSecondary,
+                        onPause,
+                        modifier = Modifier.testTag(NvTestTags.StatusPause),
+                        elevated = false,
+                        a11yLabel = "Пауза",
+                    )
+                    NvSegmented(
+                        labels = SimulationSpeed.entries.map { it.label },
+                        selectedIndex = SimulationSpeed.entries.indexOf(guidance.speed),
+                        onSelect = { index ->
+                            SimulationSpeed.entries.getOrNull(index)?.let(onSpeed)
+                        },
+                        modifier = Modifier.testTag(NvTestTags.StatusSpeed2),
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.fillMaxWidth().height(6.dp).background(NavigatorColors.DividerSubtle, PillShape)) {
-                        Box(Modifier.width(130.dp).height(6.dp).background(NavigatorColors.BrandPrimary, PillShape))
+                        Box(
+                            Modifier
+                                .fillMaxWidth(fraction)
+                                .height(6.dp)
+                                .background(NavigatorColors.BrandPrimary, PillShape),
+                        )
                     }
-                    BasicText("00:12:40 / 00:31:00", style = NavigatorType.Caption)
+                    BasicText(
+                        "${clock(guidance.elapsedSec)} / ${clock(guidance.totalSec)}",
+                        style = NavigatorType.Caption,
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NvButton("Off-route", {}, kind = NvButtonKind.Secondary)
-                    NvButton("Stale", {}, kind = NvButtonKind.Secondary)
-                    NvButton("ДТП", {}, kind = NvButtonKind.Secondary)
+                    ScenarioButton(Scenario.OffRoute, onScenario, Modifier.weight(1f))
+                    ScenarioButton(Scenario.Stale, onScenario, Modifier.weight(1f).testTag(NvTestTags.StatusScenarioStale))
+                    ScenarioButton(Scenario.Accident, onScenario, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NvButton("Offline", {}, kind = NvButtonKind.Secondary)
-                    NvButton("Прибытие", {}, kind = NvButtonKind.Secondary)
-                    NvButton("Нет покрытия", {}, kind = NvButtonKind.Secondary)
+                    ScenarioButton(Scenario.Offline, onScenario, Modifier.weight(1f))
+                    ScenarioButton(Scenario.Arrival, onScenario, Modifier.weight(1f).testTag(NvTestTags.StatusScenarioArrival))
+                    ScenarioButton(Scenario.NoCoverage, onScenario, Modifier.weight(1f))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ScenarioButton(scenario: Scenario, onScenario: (Scenario) -> Unit, modifier: Modifier = Modifier) {
+    NvButton(
+        scenario.label,
+        { onScenario(scenario) },
+        modifier,
+        kind = NvButtonKind.Secondary,
+    )
+}
+
+private fun clock(seconds: Int): String {
+    val minutes = (seconds / 60).toString().padStart(2, '0')
+    val rest = (seconds % 60).toString().padStart(2, '0')
+    return "$minutes:$rest"
+}
+
+private fun sourceLabel(state: SourceState): String = when (state) {
+    SourceState.Ok -> "OK"
+    SourceState.Stale -> "Stale"
+    SourceState.Offline -> "Offline"
+    SourceState.Unknown -> "Unknown"
+}
+
+private fun sourceTone(state: SourceState): NvTagTone = when (state) {
+    SourceState.Ok -> NvTagTone.Success
+    SourceState.Stale -> NvTagTone.Warning
+    SourceState.Offline -> NvTagTone.Error
+    SourceState.Unknown -> NvTagTone.Unknown
 }
 
 // ═══ 12. О программе (screen.about) ═══
@@ -363,6 +539,7 @@ fun StatusScreen(
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
+    onLicense: (LicenseKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ScreenFrame(NavigatorColors.SurfaceBase, modifier) {
@@ -373,7 +550,13 @@ fun AboutScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NvIconButton(NvIcon.ArrowLeft, NavigatorColors.TextPrimary, onBack, modifier = Modifier.size(44.dp))
+                NvIconButton(
+                    NvIcon.ArrowLeft,
+                    NavigatorColors.TextPrimary,
+                    onBack,
+                    modifier = Modifier.size(44.dp),
+                    a11yLabel = "Назад",
+                )
                 BasicText("О программе", style = NavigatorType.Subtitle, modifier = Modifier.weight(1f))
             }
             Column(
@@ -396,20 +579,24 @@ fun AboutScreen(
             }
             CardGroup(Modifier.padding(top = 16.dp, start = 16.dp, end = 16.dp)) {
                 NvSettingRow(
-                    "Данные карты",
+                    "Картографические данные",
                     "© OpenStreetMap contributors",
+                    onClick = { onLicense(LicenseKind.MapData) },
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag(NvTestTags.AboutMapData),
                 )
                 NvDivider()
                 NvSettingRow(
                     "Лицензии картографии",
                     "ODbL 1.0, CC BY-SA 2.0",
+                    onClick = { onLicense(LicenseKind.Cartography) },
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
                 )
                 NvDivider()
                 NvSettingRow(
                     "Правовая информация",
                     "Условия использования и приватность",
+                    onClick = { onLicense(LicenseKind.Legal) },
                     control = { NvGlyph(NvIcon.ChevronRight, NavigatorColors.TextDisabled, Modifier.size(14.dp)) },
                 )
             }

@@ -19,6 +19,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.navigator.shared.ui.theme.HairlineBorder
@@ -56,6 +60,7 @@ fun NvButton(
     modifier: Modifier = Modifier,
     kind: NvButtonKind = NvButtonKind.Primary,
     size: NvButtonSize = NvButtonSize.Default,
+    compact: Boolean = false,
     enabled: Boolean = true,
     icon: NvIcon? = null,
     iconTint: Color? = null,
@@ -72,7 +77,15 @@ fun NvButton(
             .background(background)
             .then(if (kind == NvButtonKind.Secondary) Modifier.border(HairlineBorder, shape) else Modifier)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = if (large) 20.dp else 16.dp),
+            .padding(
+                horizontal = if (compact) {
+                    8.dp
+                } else if (large) {
+                    20.dp
+                } else {
+                    16.dp
+                },
+            ),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -81,9 +94,16 @@ fun NvButton(
         }
         BasicText(
             text = label,
+            maxLines = 1,
             style = NavigatorType.Strong.copy(
                 color = labelColor,
-                fontSize = if (large) 17.sp else 15.sp,
+                fontSize = if (compact) {
+                    13.sp
+                } else if (large) {
+                    17.sp
+                } else {
+                    15.sp
+                },
             ),
         )
     }
@@ -103,6 +123,7 @@ fun NvIconButton(
     badge: Boolean = false,
     elevated: Boolean = true,
     iconRotation: Float = 0f,
+    a11yLabel: String? = null,
 ) {
     val side = if (large) 56.dp else 44.dp
     val background = when (kind) {
@@ -116,7 +137,11 @@ fun NvIconButton(
             .then(if (elevated) Modifier.cardShadow(PillShape) else Modifier)
             .clip(PillShape)
             .background(background)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.Button
+                if (a11yLabel != null) contentDescription = a11yLabel
+            },
         contentAlignment = Alignment.Center,
     ) {
         NvGlyph(

@@ -10,10 +10,6 @@ kotlin {
         compileSdk = 36
         minSdk = 26
     }
-    jvm()
-    js(IR) {
-        nodejs()
-    }
     iosArm64()
     iosSimulatorArm64()
 }

@@ -28,3 +28,12 @@ complexity:
   TooManyFunctions:
     # Файл превью содержит по функции на экран — это нормально.
     ignoreAnnotatedFunctions: ['Preview']
+    # Экраны и их общие части — наборы небольших composable по макету,
+    # дробление на файлы ради порога ухудшает навигацию по коду.
+    excludes: ['**/screens/**', '**/commonTest/**', '**/androidTest/**']
+
+Compose:
+  CompositionLocalAllowlist:
+    # CompositionLocal — осознанный механизм инъекции платформенных
+    # зависимостей (LocalNvMapRenderer, LocalNavigatorAndroid и др.).
+    active: false
