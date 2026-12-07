@@ -248,7 +248,7 @@ fun MapScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(y = 200.dp)
+                .offset(y = 224.dp)
                 .padding(end = 16.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(16.dp),
