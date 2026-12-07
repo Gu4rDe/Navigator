@@ -20,6 +20,16 @@
 | `app/androidApp` | Android-приложение (Compose + `@Preview` всех экранов) |
 | `.kimi-design` | Синхронизированный исходник дизайн-системы (KUI: токены, компоненты, страницы) |
 
+## API
+
+Клиент работает с внешним API `/v1`. Контракт, примеры ответов и сводка для бэкенда — в [`docs/api`](docs/api/README.md):
+
+- [`openapi.yaml`](docs/api/openapi.yaml) — источник истины (OpenAPI 3.1);
+- [`examples/`](docs/api/examples/) — эталонные JSON-ответы для контрактных тестов;
+- [`README.md`](docs/api/README.md) — соглашения, лимиты и границы ответственности клиента и сервера.
+
+Готовый пакет для передачи бэкенд-команде — [`forBackend/`](forBackend/README.md).
+
 ## Запуск
 
 ```bash
