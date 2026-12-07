@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,7 +42,6 @@ import ru.navigator.shared.ui.components.NvDivider
 import ru.navigator.shared.ui.components.NvGlyph
 import ru.navigator.shared.ui.components.NvIcon
 import ru.navigator.shared.ui.components.NvIconButton
-import ru.navigator.shared.ui.components.NvIconButtonKind
 import ru.navigator.shared.ui.components.NvListItem
 import ru.navigator.shared.ui.components.NvTag
 import ru.navigator.shared.ui.components.NvTagTone

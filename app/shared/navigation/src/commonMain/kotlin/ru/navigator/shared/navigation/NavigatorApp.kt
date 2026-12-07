@@ -464,7 +464,9 @@ fun NavigatorApp(
                         root.selectDialogOption(index)
                         onSelectMapTheme?.invoke(index)
                     }
-                } else null,
+                } else {
+                    null
+                },
                 onDismiss = root::dismissDialog,
             )
         }

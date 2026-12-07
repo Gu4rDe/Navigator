@@ -58,15 +58,20 @@ class RootComponent(
 ) : ComponentContext by context {
 
     val session = NavigatorSession(
-        initialState = (stateKeeper
-            .consume(
-                key = NAVIGATOR_STATE_KEY,
-                strategy = ru.navigator.shared.domain.model.NavigatorState.serializer(),
+        initialState = (
+            stateKeeper
+                .consume(
+                    key = NAVIGATOR_STATE_KEY,
+                    strategy = ru.navigator.shared.domain.model.NavigatorState.serializer(),
+                )
+                ?: ru.navigator.shared.domain.model.NavigatorState(history = DemoData.history)
             )
-            ?: ru.navigator.shared.domain.model.NavigatorState(history = DemoData.history))
             .let { state ->
-                if (initialMapTheme == null) state
-                else state.copy(settings = state.settings.copy(mapTheme = initialMapTheme))
+                if (initialMapTheme == null) {
+                    state
+                } else {
+                    state.copy(settings = state.settings.copy(mapTheme = initialMapTheme))
+                }
             },
     )
 
